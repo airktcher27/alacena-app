@@ -1,0 +1,44 @@
+# Alacena · aviso de lo que vence. Corre una vez al día, a las 7:30 a. m. de Bogotá (GitHub a veces lo retrasa un rato).
+# Necesita dos secretos del repositorio (Settings → Secrets and variables → Actions):
+#   ALACENA_TOKEN  un token con Contents: Read and write sobre alacena-datos (puede ser el mismo de la app)
+#   ALACENA_CLAVE  tu contraseña de cifrado de Alacena
+name: Avisos de Alacena
+
+on:
+  schedule:
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            js
+            revisor
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Mandar el aviso del día
+        run: node revisor/avisar.mjs
+        env:
+          ALACENA_TOKEN: ${{ secrets.ALACENA_TOKEN }}
+          ALACENA_CLAVE: ${{ secrets.ALACENA_CLAVE }}
+          ALACENA_DATOS: ${{ github.repository_owner }}/alacena-datos
+      # GitHub apaga los horarios de los repos públicos tras 60 días sin actividad.
+      - name: Mantener el horario activo
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/avisar.yml/enable" >/dev/null || true
+        env:
+          GH_TOKEN: ${{ github.token }}
