@@ -78,6 +78,18 @@ export function cantidadTexto(producto, cantidad) {
   return `${Math.round(cantidad)} ${corto[0]}`;
 }
 
+// «2 huevos», «½ plátano maduro», «1 lata de atún», «150 g de pollo», «sal».
+export function ingredienteTexto(producto, cantidad) {
+  const nombre = producto.nombre.toLowerCase();
+  if (producto.basico) return nombre;
+  const cant = cantidadTexto(producto, cantidad);
+  if (producto.unidad === "u") {
+    const u = (producto.nombreUnidad || "").toLowerCase();
+    if (u && nombre.startsWith(u)) return `${cant}${nombre.slice(u.length)}`;
+  }
+  return `${cant} de ${nombre}`;
+}
+
 // ---------- despensa ----------
 export const existenciasDe = (d, productoId) => (d.existencias || []).filter((e) => e.productoId === productoId && e.cantidad > 0);
 export const disponible = (d, productoId) => r2(existenciasDe(d, productoId).reduce((s, e) => s + e.cantidad, 0));
@@ -443,4 +455,33 @@ export function buscables(d) {
     r.push({ titulo: rec.nombre, texto: `${rec.nombre} ${ing}`, detalle: "Receta", hash: `#receta=${rec.id}` });
   }
   return r;
+}
+
+// ---------- recetas propias ----------
+const norm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+// «150 g pollo», «2 huevos», «½ aguacate», «1 kg arroz», «sal».
+export function leerIngrediente(linea, lista) {
+  let t = linea.trim();
+  if (!t) return null;
+  const opcional = /\(opcional\)/i.test(t);
+  t = t.replace(/\(opcional\)/i, "").trim();
+  const frac = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3 };
+  const m = t.match(/^([\d.,]+(?:\s*\/\s*\d+)?|[½¼¾⅓])\s*(kg|kilos?|g|gr|gramos?|ml|l|litros?|u|unidades?|und)?\.?\s+(?:de\s+)?(.+)$/i);
+  let cantidad = 1, unidad = null, nombre = t;
+  if (m) {
+    const c = m[1];
+    cantidad = frac[c] ?? (c.includes("/") ? Number(c.split("/")[0]) / Number(c.split("/")[1]) : Number(c.replace(",", ".")));
+    unidad = (m[2] || "").toLowerCase();
+    nombre = m[3];
+  }
+  if (/^(kg|kilo)/.test(unidad)) cantidad *= 1000;
+  if (/^(l$|litro)/.test(unidad)) cantidad *= 1000;
+  const n = norm(nombre).replace(/s$/, "");
+  const candidatos = lista.map((p) => ({ p, k: norm(p.nombre) }));
+  const p = candidatos.find((x) => x.k === norm(nombre) || x.k === n)?.p
+    || candidatos.find((x) => x.k.startsWith(n))?.p
+    || candidatos.find((x) => x.k.split(/\s+/).some((w) => w.replace(/s$/, "") === n))?.p
+    || candidatos.find((x) => x.k.includes(n) || n.includes(x.k))?.p;
+  if (!p) return { error: nombre };
+  return { productoId: p.id, cantidad: Math.round(cantidad * 100) / 100, ...(opcional ? { opcional: true } : {}) };
 }

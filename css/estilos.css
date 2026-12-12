@@ -1,7 +1,7 @@
-/* ===== Viaje · estilos ===== */
+/* ===== Alacena · estilos ===== */
 /* Apariencia: data-estilo="sereno|daylight|panel" y data-modo="claro|oscuro|negro" en <html>.
    Los colores, fuentes y radios vienen de temas.css (sistema de diseño "Apps de Mateo").
-   Este puente los conecta con los nombres que usa Viaje. */
+   Este puente los conecta con los nombres que usa Alacena. */
 
 :root {
   --mono: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
@@ -483,3 +483,118 @@ html[data-estilo="tinta"] .boton-frontera { background: var(--ink); color: var(-
 .fg-trad { font-size: clamp(34px, 9vw, 72px); font-weight: 800; line-height: 1.15; }
 .fg-es { font-size: 18px; color: #666; }
 :is(html[data-estilo="gatitos"], html[data-estilo="tinta"]) :is(.gasto, .frase, .zonas, .diario) { border: var(--contorno); }
+
+/* ===================== Alacena ===================== */
+.pildora.ok { color: var(--bien); border-color: color-mix(in srgb, var(--bien) 45%, transparent); background: transparent; }
+.pildora.pronto { color: var(--cuidado); border-color: color-mix(in srgb, var(--cuidado) 50%, transparent); background: transparent; }
+.pildora.urgente, .pildora.vencido { color: var(--riesgo); border-color: color-mix(in srgb, var(--riesgo) 55%, transparent); background: transparent; font-weight: 600; }
+
+.franja-gym { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; margin-bottom: 12px; padding: 10px 14px; font-size: 14.5px; }
+.franja-gym b { font-family: var(--font-numeros, var(--fuente)); font-variant-numeric: tabular-nums; }
+.bienvenida { margin-bottom: 18px; }
+.bienvenida h1 { margin: 0 0 6px; }
+.bienvenida p { margin: 0 0 14px; opacity: .92; }
+.bienvenida .boton:not(.primario) { background: transparent; color: inherit; border-color: currentColor; }
+.bienvenida .boton.primario { background: var(--sobre-acento); color: var(--acento); border-color: var(--sobre-acento); }
+.momentos { margin-top: 4px; }
+.usar-primero { margin-bottom: 4px; }
+
+.recetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.receta-tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s; }
+.receta-tarjeta:hover, .receta-tarjeta:focus-visible { border-color: var(--acento); outline: none; }
+.receta-tarjeta.estado-tienes { border-left: 4px solid var(--bien); }
+.receta-tarjeta.estado-falta1 { border-left: 4px solid var(--cuidado); }
+.rt-cabeza { display: flex; gap: 8px; align-items: baseline; }
+.rt-nombre { flex: 1; font-weight: 700; font-size: 15.5px; line-height: 1.25; }
+.rt-min { color: var(--texto-3); font-size: 13px; white-space: nowrap; }
+.rt-datos { color: var(--texto-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.ev-acciones { display: flex; flex-wrap: wrap; gap: 5px; }
+.ev-acciones .pildora { font-size: 12.5px; padding: 2px 8px; }
+.otras-recetas summary { cursor: pointer; list-style: none; }
+.otras-recetas summary::-webkit-details-marker { display: none; }
+.otras-recetas summary::after { content: "▾"; margin-left: 2px; }
+.otras-recetas[open] summary::after { content: "▴"; }
+
+.filas-sobras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sobra { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.sobra-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.sobra.vencido, .sobra.urgente { border-color: color-mix(in srgb, var(--riesgo) 50%, var(--borde)); }
+
+/* receta abierta */
+.h-seccion { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-3); margin: 16px 0 6px; }
+.ingredientes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ingredientes li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: baseline; }
+.ing-icono { font-weight: 700; text-align: center; }
+.ingredientes .tiene .ing-icono { color: var(--bien); }
+.ingredientes .falta .ing-icono { color: var(--riesgo); }
+.ingredientes .basico { color: var(--texto-2); }
+.pasos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.falta-texto { color: var(--riesgo); }
+.acciones-receta { margin-top: 16px; flex-wrap: wrap; }
+
+/* despensa */
+.filtro-lugar { margin: 2px 0 10px; }
+.despensa { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.item-despensa { display: flex; align-items: center; gap: 8px; background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio-chico); padding: 6px 8px 6px 12px; }
+.item-despensa.vencido, .item-despensa.urgente { border-color: color-mix(in srgb, var(--riesgo) 55%, var(--borde)); }
+.item-despensa.pronto { border-color: color-mix(in srgb, var(--cuidado) 55%, var(--borde)); }
+.item-cuerpo { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 0; background: none; text-align: left; cursor: pointer; padding: 2px 0; min-width: 0; }
+.item-nombre { font-weight: 600; }
+.item-meta { font-size: 13px; color: var(--texto-2); }
+.vence.vencido, .vence.urgente { color: var(--riesgo); font-weight: 600; }
+.vence.pronto { color: var(--cuidado); font-weight: 600; }
+.mas-menos { display: flex; gap: 4px; }
+.mas-menos .boton { min-width: 34px; }
+.pie-vista { margin: 22px 2px 8px; text-align: center; }
+.video-barras { width: 100%; max-height: 300px; border-radius: var(--radio-chico); background: #000; object-fit: cover; margin-bottom: 10px; }
+
+/* lista */
+.sugerir-lista { margin-bottom: 10px; flex-wrap: wrap; }
+.agregar-lista { display: grid; grid-template-columns: 1fr 90px auto; gap: 6px; margin-bottom: 6px; }
+.agregar-lista input { border: 1px solid var(--borde); background: var(--superficie); border-radius: var(--radius-control, 10px); padding: 9px 11px; min-width: 0; }
+.lista-compras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.lista-compras li { display: flex; align-items: center; gap: 6px; padding: 5px 4px 5px 8px; border-radius: 10px; }
+.lista-compras li:hover { background: var(--superficie); }
+.lista-compras label { flex: 1; display: flex; gap: 10px; align-items: center; cursor: pointer; min-width: 0; }
+.lista-compras input[type=checkbox] { width: 21px; height: 21px; accent-color: var(--acento); flex-shrink: 0; }
+.lista-compras.mercado input[type=checkbox] { width: 26px; height: 26px; }
+.lista-compras.mercado li { padding: 9px 6px 9px 8px; font-size: 16px; }
+.lc-texto { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.lc-cant { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.lc-origen { font-size: 12.5px; width: 100%; }
+.lista-compras li.hecho .lc-nombre { text-decoration: line-through; color: var(--texto-3); }
+.lc-precio { width: 104px; border: 1px solid var(--borde); background: var(--superficie); border-radius: 8px; padding: 6px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.total-mercado { position: sticky; bottom: 12px; margin-top: 18px; display: flex; align-items: center; gap: 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.total-mercado > div { flex: 1; display: flex; flex-direction: column; }
+.total-mercado b { font-size: 22px; font-variant-numeric: tabular-nums; font-family: var(--font-numeros, var(--fuente)); }
+.fila-codigo { display: flex; gap: 8px; align-items: flex-end; }
+.fila-codigo .campo { flex: 1; margin: 0; }
+
+/* semana */
+.dia-plan { border-bottom: 1px solid var(--borde); padding: 10px 2px; }
+.dia-plan.pasado { opacity: .6; }
+.dia-cabeza { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dia-cabeza h2 { margin: 0; font-size: 15px; text-transform: capitalize; }
+.dia-cabeza .sutil { font-size: 12.5px; }
+.dia-cabeza .boton { margin-left: auto; font-size: 18px; line-height: 1; }
+.dia-plan.hoy .dia-cabeza h2 { color: var(--enlace); }
+.filas-plan { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fila-plan { width: 100%; display: flex; align-items: center; gap: 8px; border: 1px solid var(--borde); background: var(--superficie); border-radius: var(--radio-chico); padding: 8px 10px; cursor: pointer; text-align: left; }
+.fila-plan:hover { border-color: var(--acento); }
+.fp-nombre { flex: 1; font-weight: 600; }
+.fp-estado { font-size: 12.5px; color: var(--texto-2); }
+.filas-plan .hecho .fp-nombre { text-decoration: line-through; color: var(--texto-3); }
+.faltan-semana { margin-top: 18px; }
+.faltan-semana .subtitulo { margin-top: 0; }
+.lista-elegir { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; }
+.lista-elegir button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 1px solid var(--borde); background: var(--superficie); border-radius: var(--radio-chico); padding: 8px 12px; cursor: pointer; text-align: left; }
+.lista-elegir button:hover { border-color: var(--acento); }
+.le-nombre { font-weight: 600; }
+.lista-simple { list-style: none; margin: 0; padding: 0; }
+.lista-simple li { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--borde); }
+.lista-simple li span { flex: 1; }
+
+@media (max-width: 560px) {
+  .recetas { grid-template-columns: 1fr; }
+  .agregar-lista { grid-template-columns: 1fr 74px auto; }
+}

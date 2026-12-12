@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es" data-estilo="sereno" data-modo="oscuro" data-tema="oscuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Alacena</title>
+  <meta name="theme-color" content="#1a1d18">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icono-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" id="fuentes-estilo" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Manrope:wght@400;500;600;700&display=swap">
+  <script>
+    // Aplica estilo y modo antes de pintar para que no parpadee. "negro" es el oscuro con fondo negro puro (OLED).
+    try {
+      const FUENTES = {
+        sereno: "family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Manrope:wght@400;500;600;700",
+        daylight: "family=Outfit:wght@300;400;500;600",
+        panel: "family=Space+Grotesk:wght@400;500;600;700&family=DotGothic16",
+        gatitos: "family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800",
+        tinta: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800",
+      };
+      const a = JSON.parse(localStorage.getItem("alacena:apariencia") || "{}");
+      const raiz = document.documentElement;
+      const pedido = a.estilo || localStorage.getItem("apps:estilo");
+      const estilo = FUENTES[pedido] ? pedido : "sereno";
+      const modo = a.tema === "claro" || a.tema === "oscuro" || a.tema === "negro" ? a.tema
+        : (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "oscuro");
+      raiz.dataset.estilo = estilo;
+      raiz.dataset.modo = modo;
+      raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
+      document.getElementById("fuentes-estilo").href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap";
+      if (a.fondo) document.querySelector('meta[name="theme-color"]').setAttribute("content", a.fondo);
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="css/temas.css?v=0.1.0">
+  <link rel="stylesheet" href="css/estilos.css?v=0.1.0">
+  <link rel="stylesheet" href="css/gatitos.css?v=0.1.0">
+</head>
+<body data-vista="cocinar">
+  <header class="barra">
+    <div class="marca">
+      <span class="marca-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 10h14v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM3 10h18M9 6c0-1 1-1.5 1-2.5M13 6c0-1 1-1.5 1-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>
+      <span class="marca-texto">Alacena</span>
+    </div>
+    <div class="espaciador"></div>
+    <span id="sin-red" class="sin-red oculto" title="Sin internet: todo sigue funcionando con lo guardado en este dispositivo">Sin internet</span>
+    <button id="boton-sync" class="boton fantasma estado-sync" data-estado="sin-configurar" title="Sincronización">
+      <span class="punto"></span><span class="texto">Sin conectar</span>
+    </button>
+    <button id="boton-ajustes" class="boton boton-icono" title="Ajustes" aria-label="Ajustes">⚙︎</button>
+  </header>
+
+  <nav class="pestanas" id="pestanas" aria-label="Secciones">
+    <button type="button" data-vista="cocinar"><span class="ico">🍳</span><span>Cocinar</span></button>
+    <button type="button" data-vista="despensa"><span class="ico">🧺</span><span>Despensa</span></button>
+    <button type="button" data-vista="lista"><span class="ico">🛒</span><span>Lista</span></button>
+    <button type="button" data-vista="semana"><span class="ico">🗓️</span><span>Semana</span></button>
+  </nav>
+
+  <main id="principal">
+    <div id="avisos"></div>
+    <section id="vista" aria-live="polite"></section>
+  </main>
+
+  <!-- Receta -->
+  <dialog id="dialogo-receta">
+    <div class="dialogo-cuerpo" id="cuerpo-receta"></div>
+    <div class="dialogo-pie" id="pie-receta"></div>
+  </dialog>
+
+  <!-- Lo cociné -->
+  <dialog id="dialogo-cocine">
+    <form method="dialog" id="form-cocine">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-cocine">Lo cociné</h2>
+        <div class="fila-campos">
+          <label class="campo"><span>Porciones que cocinaste</span><input type="number" name="porciones" min="0.5" step="0.5" required inputmode="decimal"></label>
+          <label class="campo"><span>Las que comes ahora</span><input type="number" name="comer" min="0" step="0.5" required inputmode="decimal"></label>
+        </div>
+        <label class="campo"><span>Comida</span><select name="momento"></select></label>
+        <label class="casilla" id="fila-gym"><input type="checkbox" name="gym" checked> Anotarlo en Gym</label>
+        <p class="ayuda" id="info-cocine"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok">Listo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Agregar o editar algo de la despensa -->
+  <dialog id="dialogo-existencia">
+    <form method="dialog" id="form-existencia">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-existencia">Agregar a la despensa</h2>
+        <label class="campo"><span>Qué es</span><input type="text" name="nombre" list="lista-productos" required autocomplete="off" placeholder="Pechuga de pollo, huevos, arroz…"></label>
+        <datalist id="lista-productos"></datalist>
+        <div class="fila-campos">
+          <label class="campo"><span id="etiqueta-cantidad">Cantidad</span><input type="text" name="cantidad" required inputmode="decimal" autocomplete="off"></label>
+          <label class="campo"><span>Dónde</span><select name="lugar"></select></label>
+        </div>
+        <label class="campo"><span>Usar antes de <span class="sutil">(opcional)</span></span><input type="date" name="vence"></label>
+        <div id="nuevo-producto" class="oculto">
+          <p class="ayuda">Es nuevo: dime cómo se mide y, si quieres, sus calorías por 100 g (o 100 ml) de la etiqueta.</p>
+          <div class="fila-campos">
+            <label class="campo"><span>Se mide en</span><select name="unidad"><option value="g">gramos</option><option value="ml">ml</option><option value="u">unidades</option></select></label>
+            <label class="campo"><span>Sección del mercado</span><select name="seccion"></select></label>
+          </div>
+          <div class="fila-campos">
+            <label class="campo"><span>kcal por 100</span><input type="text" name="kcal" inputmode="decimal" autocomplete="off"></label>
+            <label class="campo"><span>Proteína por 100 (g)</span><input type="text" name="proteina" inputmode="decimal" autocomplete="off"></label>
+          </div>
+          <label class="campo oculto" id="fila-gu"><span>Gramos de una unidad</span><input type="text" name="gU" inputmode="decimal" autocomplete="off"></label>
+          <label class="casilla"><input type="checkbox" name="agregarGym"> Agregarlo también a tus alimentos de Gym</label>
+        </div>
+        <input type="hidden" name="codigo">
+        <p class="error-form" id="error-existencia"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton peligro izquierda oculto" id="boton-borrar-existencia">Quitar</button>
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Código de barras -->
+  <dialog id="dialogo-barras">
+    <div class="dialogo-cuerpo">
+      <h2>Código de barras</h2>
+      <video id="video-barras" class="video-barras oculto" playsinline muted></video>
+      <p class="ayuda" id="info-barras"></p>
+      <form id="form-barras" class="fila-codigo" onsubmit="return false">
+        <label class="campo"><span>O escribe el número</span><input type="text" name="codigo" inputmode="numeric" autocomplete="off" placeholder="7702…"></label>
+        <button type="submit" class="boton">Buscar</button>
+      </form>
+      <p class="error-form" id="error-barras"></p>
+    </div>
+    <div class="dialogo-pie"><button type="button" class="boton" data-cerrar>Cerrar</button></div>
+  </dialog>
+
+  <!-- Producto (mínimo, calorías, Gym) -->
+  <dialog id="dialogo-producto">
+    <form method="dialog" id="form-producto">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-producto">Producto</h2>
+        <label class="campo"><span>Nombre</span><input type="text" name="nombre" required autocomplete="off"></label>
+        <div class="fila-campos">
+          <label class="campo"><span>Se mide en</span><select name="unidad"><option value="g">gramos</option><option value="ml">ml</option><option value="u">unidades</option></select></label>
+          <label class="campo"><span>Nombre de una unidad</span><input type="text" name="nombreUnidad" autocomplete="off" placeholder="huevo, lata, tajada"></label>
+        </div>
+        <div class="fila-campos">
+          <label class="campo"><span>Sección del mercado</span><select name="seccion"></select></label>
+          <label class="campo"><span>Dónde se guarda</span><select name="lugar"></select></label>
+        </div>
+        <div class="fila-campos">
+          <label class="campo"><span>Avisar en la lista si baja de</span><input type="text" name="minimo" inputmode="decimal" autocomplete="off" placeholder="sin mínimo"></label>
+          <label class="campo"><span>Dura (días)</span><input type="text" name="dura" inputmode="numeric" autocomplete="off"></label>
+        </div>
+        <div class="fila-campos">
+          <label class="campo"><span>kcal por 100</span><input type="text" name="kcal" inputmode="decimal" autocomplete="off"></label>
+          <label class="campo"><span>Proteína por 100 (g)</span><input type="text" name="proteina" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <label class="campo" id="fila-gu-producto"><span>Gramos de una unidad</span><input type="text" name="gU" inputmode="decimal" autocomplete="off"></label>
+        <label class="casilla"><input type="checkbox" name="basico"> Básico (sal, aceite…): cuenta como que siempre hay</label>
+        <p class="ayuda" id="info-producto"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton peligro izquierda" id="boton-borrar-producto">Borrar</button>
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Elegir receta para la semana -->
+  <dialog id="dialogo-elegir">
+    <div class="dialogo-cuerpo">
+      <h2 id="titulo-elegir">Elegir receta</h2>
+      <label class="campo"><span>Buscar</span><input type="search" id="buscar-receta" autocomplete="off"></label>
+      <div id="opciones-receta" class="opciones-receta"></div>
+    </div>
+    <div class="dialogo-pie"><button type="button" class="boton" data-cerrar>Cancelar</button></div>
+  </dialog>
+
+  <!-- Receta propia -->
+  <dialog id="dialogo-editar-receta">
+    <form method="dialog" id="form-receta">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-editar-receta">Receta nueva</h2>
+        <label class="campo"><span>Nombre</span><input type="text" name="nombre" required autocomplete="off"></label>
+        <div class="fila-campos">
+          <label class="campo"><span>Porciones</span><input type="number" name="porciones" min="1" step="1" value="1" required></label>
+          <label class="campo"><span>Minutos</span><input type="number" name="minutos" min="1" step="1" value="20"></label>
+        </div>
+        <div class="campo"><span>Para</span><div class="chips" id="momentos-receta"></div></div>
+        <label class="campo"><span>Ingredientes <span class="sutil">(uno por línea: cantidad y producto, p. ej. «150 g pollo», «2 huevo»)</span></span><textarea name="ingredientes" rows="6" required></textarea></label>
+        <label class="campo"><span>Pasos <span class="sutil">(uno por línea)</span></span><textarea name="pasos" rows="4"></textarea></label>
+        <p class="error-form" id="error-receta"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton peligro izquierda oculto" id="boton-borrar-receta">Borrar</button>
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Terminar mercado -->
+  <dialog id="dialogo-mercado">
+    <form method="dialog" id="form-mercado">
+      <div class="dialogo-cuerpo">
+        <h2>Terminar el mercado</h2>
+        <p class="info-sync" id="resumen-mercado"></p>
+        <label class="campo"><span>Total pagado</span><input type="text" name="total" inputmode="numeric" autocomplete="off"></label>
+        <label class="casilla" id="fila-finanzas"><input type="checkbox" name="finanzas" checked> Anotar el gasto en Finanzas</label>
+        <div class="fila-campos" id="campos-finanzas">
+          <label class="campo"><span>Cuenta</span><select name="cuenta"></select></label>
+          <label class="campo"><span>Categoría</span><select name="categoria"></select></label>
+        </div>
+        <p class="ayuda" id="info-finanzas"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Seguir comprando</button>
+        <button type="submit" class="boton primario" value="ok">Guardar en la despensa</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Compartir la lista -->
+  <dialog id="dialogo-compartir">
+    <div class="dialogo-cuerpo" id="cuerpo-compartir"></div>
+    <div class="dialogo-pie"><button type="button" class="boton primario" data-cerrar>Listo</button></div>
+  </dialog>
+
+  <!-- Ajustes -->
+  <dialog id="dialogo-ajustes">
+    <div class="dialogo-cuerpo">
+      <h2>Ajustes</h2>
+      <div class="ajustes-seccion">
+        <h3>Estilo</h3>
+        <div class="estilos-opciones" id="opciones-estilo"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Modo <span class="sutil">(en este dispositivo)</span></h3>
+        <div class="segmentado" id="opciones-tema">
+          <button type="button" data-tema="auto">Automático</button>
+          <button type="button" data-tema="claro">Claro</button>
+          <button type="button" data-tema="oscuro">Oscuro</button>
+          <button type="button" data-tema="negro">Negro</button>
+        </div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Gym y Finanzas</h3>
+        <p class="info-sync" id="info-apps"></p>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Aviso de lo que vence</h3>
+        <form id="form-ntfy" onsubmit="return false">
+          <label class="casilla"><input type="checkbox" name="activos"> Avisarme por ntfy a las 7:30 a. m. cuando algo vence pronto</label>
+          <div class="fila-campos">
+            <label class="campo"><span>Avisar con</span><select name="dias"><option value="0">el mismo día</option><option value="1">1 día</option><option value="2">2 días</option><option value="3">3 días</option></select></label>
+            <label class="campo"><span>Tema de ntfy</span><input type="text" name="tema" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          </div>
+          <div class="fila-campos">
+            <label class="campo"><span>Servidor</span><input type="text" name="servidor" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label class="campo"><span>Token de ntfy <span class="sutil">(si tu servidor lo pide)</span></span><input type="password" name="token" autocomplete="off"></label>
+          </div>
+          <p class="info-sync" id="info-ntfy"></p>
+          <div class="botones-fila">
+            <button type="button" class="boton" id="boton-generar-tema">Generar tema</button>
+            <button type="button" class="boton" id="boton-probar-ntfy">Enviar aviso de prueba</button>
+          </div>
+          <p class="ayuda">Llega aunque la app esté cerrada: lo manda un revisor en GitHub una vez al día. Puedes usar el mismo tema de Viaje o Vigía.</p>
+        </form>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Lista compartida</h3>
+        <p class="info-sync" id="info-compartir"></p>
+        <div class="botones-fila"><button type="button" class="boton" data-accion-app="compartir">Compartir la lista…</button></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Sincronización</h3>
+        <p class="info-sync" id="info-sync"></p>
+        <div class="botones-fila" id="botones-sync"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Recetas y productos</h3>
+        <div class="botones-fila">
+          <button type="button" class="boton" data-accion-app="nueva-receta">+ Receta propia</button>
+          <button type="button" class="boton" data-accion-app="ver-productos">Productos y mínimos</button>
+          <button type="button" class="boton" data-accion-app="ver-ocultas">Recetas ocultas</button>
+        </div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Respaldo</h3>
+        <div class="botones-fila">
+          <button type="button" class="boton" id="boton-exportar">Descargar respaldo (.json)</button>
+          <label class="boton">Restaurar respaldo<input type="file" id="archivo-importar" accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+      <p class="ayuda" style="font-size:12px;margin:0">Alacena · versión <span id="version"></span></p>
+    </div>
+    <div class="dialogo-pie"><button type="button" class="boton primario" data-cerrar>Listo</button></div>
+  </dialog>
+
+  <dialog id="dialogo-conectar">
+    <form method="dialog" id="form-conectar">
+      <div class="dialogo-cuerpo">
+        <h2>Conectar con GitHub</h2>
+        <div class="fila-campos">
+          <label class="campo"><span>Tu usuario de GitHub</span><input type="text" name="usuario" required autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+          <label class="campo"><span>Repo de datos (privado)</span><input type="text" name="repo" required value="alacena-datos" autocapitalize="off" spellcheck="false"></label>
+        </div>
+        <label class="campo"><span>Token (fine-grained)</span><input type="password" name="token" required autocomplete="off" spellcheck="false">
+          <div class="ayuda">Solo con permiso <b>Contents: Read and write</b> sobre el repo de datos.</div></label>
+        <p class="ayuda" style="font-size:12.5px">Después te pido la contraseña de cifrado.</p>
+        <p class="error-form" id="error-conectar"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton primario" value="ok" id="boton-conectar-ok">Conectar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dialogo-desbloquear">
+    <form method="dialog" id="form-desbloquear">
+      <div class="dialogo-cuerpo">
+        <h2 id="titulo-contrasena">Escribe tu contraseña de cifrado</h2>
+        <p class="info-sync" id="texto-contrasena"></p>
+        <label class="campo"><span>Contraseña</span><input type="password" name="contrasena" required autocomplete="current-password"></label>
+        <label class="campo oculto" id="repetir-contrasena"><span>Repítela</span><input type="password" name="repetir" autocomplete="new-password"></label>
+        <p class="ayuda" style="font-size:12.5px">Queda guardada de forma protegida en este dispositivo: no se vuelve a pedir.</p>
+        <p class="error-form" id="error-desbloquear"></p>
+      </div>
+      <div class="dialogo-pie">
+        <button type="button" class="boton" data-cerrar>Ahora no</button>
+        <button type="submit" class="boton primario" value="ok">Continuar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js?v=0.1.0"></script>
+</body>
+</html>

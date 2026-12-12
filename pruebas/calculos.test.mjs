@@ -257,3 +257,22 @@ test("buscables para Inicio", () => {
   assert.ok(b.some((x) => x.titulo === "Huevo" && x.hash === "#despensa"));
   assert.ok(b.some((x) => x.hash === "#receta=r-pericos" && /Huevo/.test(x.texto)));
 });
+
+test("recetas propias: leer líneas de ingredientes y mostrarlas", () => {
+  const d = vacio();
+  const lista = C.listaProductos(d);
+  const id = (n) => lista.find((p) => p.nombre === n).id;
+  assert.deepEqual(C.leerIngrediente("150 g pollo", lista), { productoId: "p-pollo", cantidad: 150 });
+  assert.equal(C.leerIngrediente("2 huevos", lista).productoId, "p-huevo");
+  assert.equal(C.leerIngrediente("½ aguacate", lista).cantidad, 0.5);
+  assert.equal(C.leerIngrediente("1,5 kg de arroz", lista).cantidad, 1500);
+  assert.equal(C.leerIngrediente("1 l leche", lista).cantidad, 1000);
+  assert.equal(C.leerIngrediente("sal", lista).productoId, id("Sal"));
+  assert.equal(C.leerIngrediente("30 g queso (opcional)", lista).opcional, true);
+  assert.equal(C.leerIngrediente("2 dragones", lista).error, "dragones");
+  assert.equal(C.leerIngrediente("   ", lista), null);
+  const P = C.productos(d);
+  assert.equal(C.ingredienteTexto(P.get("p-huevo"), 2), "2 huevos");
+  assert.equal(C.ingredienteTexto(P.get("p-pollo"), 150), "150 g de pechuga de pollo");
+  assert.equal(C.ingredienteTexto(P.get(id("Sal")), 1), "sal");
+});
