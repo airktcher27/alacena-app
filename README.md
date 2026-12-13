@@ -12,7 +12,7 @@ Es parte de las apps de Mateo: usa las calorías de **Gym**, anota en Gym lo que
 - **Modo mercado**: marcas lo que echas al carrito, anotas precios y al terminar todo pasa a la despensa y el total va a Finanzas en la categoría Mercado.
 - **Semana**: planeas comidas por día y pasas a la lista lo que falta.
 - **Aviso diario por ntfy** de lo que vence (lo manda un revisor en GitHub Actions a las 7:30 a. m.).
-- Los 5 estilos (Sereno, Daylight, Panel, Gatitos, Tinta) en claro, oscuro y Negro, compartidos con las demás apps.
+- Los 6 estilos (Sereno, Daylight, Panel, Gatitos, Tinta y Sobrio con sus 12 tonos) en claro, oscuro y Negro, y el ajuste de Movimiento (Según el sistema, Completo, Suave, Apagado), compartidos con las demás apps. Los archivos de `css/temas.css`, `css/movimiento.css`, `css/fuentes-sobrio.css`, `js/apariencia.js`, `js/movimiento.js` y `fuentes/` vienen del repo diseno-apps: no se editan aquí.
 
 ## Publicarla
 

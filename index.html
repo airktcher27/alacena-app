@@ -20,26 +20,32 @@
         panel: "family=Space+Grotesk:wght@400;500;600;700&family=DotGothic16",
         gatitos: "family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800",
         tinta: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800",
+        sobrio: "",
       };
       const a = JSON.parse(localStorage.getItem("alacena:apariencia") || "{}");
       const raiz = document.documentElement;
       const pedido = a.estilo || localStorage.getItem("apps:estilo");
-      const estilo = FUENTES[pedido] ? pedido : "sereno";
+      const estilo = Object.prototype.hasOwnProperty.call(FUENTES, pedido) ? pedido : "sereno";
       const modo = a.tema === "claro" || a.tema === "oscuro" || a.tema === "negro" ? a.tema
         : (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "oscuro");
       raiz.dataset.estilo = estilo;
       raiz.dataset.modo = modo;
       raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
-      document.getElementById("fuentes-estilo").href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap";
+      const enlace = document.getElementById("fuentes-estilo");
+      if (FUENTES[estilo]) enlace.href = "https://fonts.googleapis.com/css2?" + FUENTES[estilo] + "&display=swap"; else enlace.removeAttribute("href");
       if (a.fondo) document.querySelector('meta[name="theme-color"]').setAttribute("content", a.fondo);
     } catch {}
   </script>
-  <link rel="stylesheet" href="css/temas.css?v=0.1.0">
-  <link rel="stylesheet" href="css/estilos.css?v=0.1.0">
-  <link rel="stylesheet" href="css/gatitos.css?v=0.1.0">
+  <script src="js/apariencia.js?v=0.2.0"></script>
+  <link rel="stylesheet" href="css/temas.css?v=0.2.0">
+  <link rel="stylesheet" href="css/fuentes-sobrio.css?v=0.2.0">
+  <link rel="stylesheet" href="css/movimiento.css?v=0.2.0">
+  <link rel="stylesheet" href="css/estilos.css?v=0.2.0">
+  <link rel="stylesheet" href="css/gatitos.css?v=0.2.0">
+  <script src="js/movimiento.js?v=0.2.0" defer></script>
 </head>
 <body data-vista="cocinar">
-  <header class="barra">
+  <header class="barra mv-vt-cabecera">
     <div class="marca">
       <span class="marca-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 10h14v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM3 10h18M9 6c0-1 1-1.5 1-2.5M13 6c0-1 1-1.5 1-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>
       <span class="marca-texto">Alacena</span>
@@ -47,12 +53,12 @@
     <div class="espaciador"></div>
     <span id="sin-red" class="sin-red oculto" title="Sin internet: todo sigue funcionando con lo guardado en este dispositivo">Sin internet</span>
     <button id="boton-sync" class="boton fantasma estado-sync" data-estado="sin-configurar" title="Sincronización">
-      <span class="punto"></span><span class="texto">Sin conectar</span>
+      <span class="punto"></span><svg class="check-sync" viewBox="0 0 12 12" aria-hidden="true"><path class="mv-trazo" pathLength="1" d="M2.2 6.4l2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="texto">Sin conectar</span>
     </button>
     <button id="boton-ajustes" class="boton boton-icono" title="Ajustes" aria-label="Ajustes">⚙︎</button>
   </header>
 
-  <nav class="pestanas" id="pestanas" aria-label="Secciones">
+  <nav class="pestanas mv-vt-barra" id="pestanas" aria-label="Secciones">
     <button type="button" data-vista="cocinar"><span class="ico">🍳</span><span>Cocinar</span></button>
     <button type="button" data-vista="despensa"><span class="ico">🧺</span><span>Despensa</span></button>
     <button type="button" data-vista="lista"><span class="ico">🛒</span><span>Lista</span></button>
@@ -252,6 +258,15 @@
           <button type="button" data-tema="negro">Negro</button>
         </div>
       </div>
+      <div class="ajustes-seccion" id="seccion-tono" hidden>
+        <h3>Tono <span class="sutil">(de Sobrio, en todas tus apps)</span></h3>
+        <div id="opciones-tono"></div>
+      </div>
+      <div class="ajustes-seccion">
+        <h3>Movimiento</h3>
+        <div id="opciones-movimiento"></div>
+        <p class="ap-ayuda">Suave deja solo fundidos. Apagado quita todo el movimiento en todas tus apps de este equipo.</p>
+      </div>
       <div class="ajustes-seccion">
         <h3>Gym y Finanzas</h3>
         <p class="info-sync" id="info-apps"></p>
@@ -343,6 +358,8 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=0.1.0"></script>
+  <button class="mv-arriba" type="button" aria-label="Volver arriba">↑</button>
+
+  <script type="module" src="js/app.js?v=0.2.0"></script>
 </body>
 </html>

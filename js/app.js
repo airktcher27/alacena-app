@@ -24,6 +24,9 @@ const ESTILOS = [
   { id: "tinta", nombre: "Tinta", muestra: ["#ffffff", "#111111", "#e4e3de", "#111111"], letra: "Montserrat, Nunito, sans-serif", peso: 800,
     fuentes: "family=Montserrat:wght@500;600;700;800&family=Nunito:wght@400;600;700;800" },
 ];
+// Sobrio viene de la base común (js/apariencia.js): su letra va dentro de la app, sin Google Fonts.
+if (window.Apariencia?.ESTILO_SOBRIO) ESTILOS.push(window.Apariencia.ESTILO_SOBRIO);
+const Mov = () => window.Movimiento || null;
 function estiloCompartido() {
   try { const e = localStorage.getItem("apps:estilo"); if (ESTILOS.some((x) => x.id === e)) return e; } catch {}
   return "sereno";
@@ -85,17 +88,33 @@ function aplicarApariencia() {
   raiz.dataset.estilo = estilo.id;
   raiz.dataset.modo = modo;
   raiz.dataset.tema = modo === "claro" ? "claro" : "oscuro";
-  const href = `https://fonts.googleapis.com/css2?${estilo.fuentes}&display=swap`;
   const enlace = $("#fuentes-estilo");
-  if (enlace && enlace.href !== href) enlace.href = href;
-  const fondo = getComputedStyle(raiz).getPropertyValue("--bg").trim() || "#1a1d18";
-  $('meta[name="theme-color"]').setAttribute("content", fondo);
+  if (enlace) {
+    if (estilo.fuentes) {
+      const href = `https://fonts.googleapis.com/css2?${estilo.fuentes}&display=swap`;
+      if (enlace.href !== href) enlace.href = href;
+    } else if (enlace.hasAttribute("href")) enlace.removeAttribute("href");
+  }
+  const fondo = colorBarra();
   try {
     localStorage.setItem("alacena:apariencia", JSON.stringify({ tema, estilo: estilo.id, fondo }));
     localStorage.setItem("apps:estilo", estilo.id);
   } catch {}
 }
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => D() && aplicarApariencia());
+// El color de la barra del navegador sigue al fondo (también cuando cambia el tono de Sobrio, aquí o en otra app).
+function colorBarra() {
+  const fondo = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#1a1d18";
+  $('meta[name="theme-color"]').setAttribute("content", fondo);
+  return fondo;
+}
+document.addEventListener("apariencia:cambio", () => {
+  const fondo = colorBarra();
+  try {
+    const a = JSON.parse(localStorage.getItem("alacena:apariencia") || "{}");
+    localStorage.setItem("alacena:apariencia", JSON.stringify({ ...a, fondo }));
+  } catch {}
+});
 
 // ---------- Gym ----------
 async function cargarGym() {
@@ -115,11 +134,13 @@ let semana = 0;
 let mercado = preferencia("mercado", false);
 
 function irA(v, { guardarVista = true } = {}) {
+  const antes = vista;
   vista = VISTAS.includes(v) ? v : "cocinar";
   if (guardarVista) guardarPreferencia("vista", vista);
   history.replaceState(null, "", `#${vista}`);
-  pintarTodo();
-  scrollTo({ top: 0 });
+  const cambiar = () => { pintarTodo(); scrollTo({ top: 0 }); };
+  if (Mov() && antes !== vista) Mov().transicion(cambiar, VISTAS.indexOf(vista) < VISTAS.indexOf(antes) ? { direccion: "atras" } : {});
+  else cambiar();
 }
 $("#pestanas").addEventListener("click", (e) => { const b = e.target.closest("[data-vista]"); if (b) { if (b.dataset.vista === "despensa") modoDespensa = "cosas"; irA(b.dataset.vista); } });
 window.addEventListener("hashchange", leerHash);
@@ -136,12 +157,88 @@ function leerHash() {
   if (VISTAS.includes(h) && h !== vista) irA(h);
 }
 
+// La entrada escalonada es solo al abrir la app. Gym y la sincronización repintan en el primer instante,
+// así que lo que se pinte en ese primer segundo también entra (si no, saltaría a medio camino).
+let primerPintado = 0;
 function pintarTodo() {
   document.body.dataset.vista = vista;
   for (const b of $$("#pestanas [data-vista]")) b.setAttribute("aria-current", String(b.dataset.vista === vista));
   const html = { cocinar: vistaCocinar, despensa: vistaDespensa, lista: vistaLista, semana: vistaSemana }[vista]();
   $("#vista").innerHTML = html;
+  if (!primerPintado) primerPintado = performance.now();
+  const pasado = performance.now() - primerPintado;
+  decorarVista(pasado < 1000 ? pasado : null);
 }
+
+// ---------- movimiento (base común diseno-apps) ----------
+// Filas y tarjetas de las listas: se levantan, aparecen al llegar y se acomodan al cambiar.
+const PIEZAS = ".receta-tarjeta, .item-despensa, .lista-compras > li, .filas-sobras > li, .dia-plan, .faltan-semana, .total-mercado";
+const TOCABLES = ".receta-tarjeta, .item-despensa, .tarjeta.sobra, .fila-plan";
+// `entrada`: milisegundos desde el primer pintado (0 al abrir) o null después del primer segundo.
+function decorarVista(entrada) {
+  const cont = $("#vista");
+  for (const el of cont.querySelectorAll(TOCABLES)) el.classList.add("mv-vivo");
+  // En orden: cada bloque suelto de la vista y cada fila de sus listas.
+  const piezas = [];
+  for (const hijo of cont.children) {
+    if (hijo.matches(PIEZAS) || !hijo.querySelector(PIEZAS)) piezas.push(hijo);
+    else piezas.push(...hijo.querySelectorAll(PIEZAS));
+  }
+  // Al abrir la app, lo que se ve entra escalonado (efecto 1); el resto aparece al llegar bajando (S1).
+  let i = 0;
+  const alto = innerHeight || document.documentElement.clientHeight;
+  for (const el of piezas) {
+    if (entrada !== null && i <= 10 && el.getBoundingClientRect().top < alto) {
+      el.classList.add("mv-entra");
+      el.style.setProperty("--i", String(i));
+      // Si se repinta a mitad de la entrada, la animación sigue donde iba en vez de empezar de nuevo.
+      if (entrada > 0) el.style.animationDelay = `${i * 70 - entrada}ms`;
+      i++;
+    } else if (el.matches(PIEZAS)) el.classList.add("mv-aparece");
+  }
+}
+// Efecto 9: al marcar, sumar, restar o quitar, las filas se deslizan a su nuevo lugar en vez de saltar.
+// La vista se pinta entera de nuevo, así que se comparan las posiciones por data-mv-id.
+function pintarVivo() {
+  const m = Mov();
+  if (!m || m.nivel() !== "completo") { pintarTodo(); return; }
+  const antes = new Map();
+  for (const el of $$("#vista [data-mv-id]")) antes.set(el.dataset.mvId, el.getBoundingClientRect());
+  pintarTodo();
+  // Se mide después de que movimiento.js marca como vistas las filas nuevas (sin su corrimiento de entrada).
+  Promise.resolve().then(() => deslizar(antes));
+}
+function deslizar(antes) {
+  const suave = { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" };
+  for (const el of $$("#vista [data-mv-id]")) {
+    const r0 = antes.get(el.dataset.mvId);
+    if (!r0) { el.animate([{ opacity: 0, scale: "0.98" }, { opacity: 1, scale: "1" }], suave); continue; }
+    const r1 = el.getBoundingClientRect();
+    const dx = r0.left - r1.left, dy = r0.top - r1.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], suave);
+  }
+}
+// Efecto 3: botones, chips y opciones se hunden un poco al tocarlos (también los que se pintan después).
+const PRESIONABLES = ".boton, .chip, .pestanas button, .segmentado button, .estilo-opcion, .pildora[data-editar-existencia], .lista-elegir button";
+function marcarPresionables(base) {
+  if (base.matches?.(PRESIONABLES)) base.classList.add("mv-presiona");
+  for (const el of base.querySelectorAll?.(PRESIONABLES) || []) el.classList.add("mv-presiona");
+}
+marcarPresionables(document.body);
+new MutationObserver((cambios) => {
+  for (const c of cambios) for (const n of c.addedNodes) if (n.nodeType === 1) marcarPresionables(n);
+}).observe(document.body, { childList: true, subtree: true });
+// Efecto 5: en el PC los diálogos aparecen en su sitio; en el celular suben desde abajo como hoja.
+const celular = matchMedia("(max-width: 760px)");
+function claseDialogos() {
+  for (const d of $$("dialog")) {
+    d.classList.toggle("mv-hoja", celular.matches);
+    d.classList.toggle("mv-dialogo", !celular.matches);
+  }
+}
+claseDialogos();
+celular.addEventListener("change", claseDialogos);
 
 // ---------- piezas comunes ----------
 const tituloVista = (t, extra = "") => `<div class="vista-cabeza"><h1>${t}</h1>${extra ? `<div class="botones-fila">${extra}</div>` : ""}</div>`;
@@ -197,7 +294,7 @@ function vistaCocinar() {
       `<button class="pildora ${claseVence(e.vence, hoy)}" data-editar-existencia="${e.id}">${escapar(e.nombre)} · ${cuandoVence(e.vence, hoy)}</button>`).join("")}</div>`);
   }
   if (sobras.length) {
-    partes.push(`<h2 class="subtitulo">🥡 Sobras en la nevera</h2><ul class="filas-sobras">${sobras.map((e) => `<li class="tarjeta sobra ${claseVence(e.vence, hoy)}">
+    partes.push(`<h2 class="subtitulo">🥡 Sobras en la nevera</h2><ul class="filas-sobras">${sobras.map((e) => `<li class="tarjeta sobra ${claseVence(e.vence, hoy)}" data-mv-id="s-${e.id}">
       <div class="sobra-cuerpo"><b>${escapar(e.nombre.replace(/ \(sobra\)$/, ""))}</b>
         <span class="sutil">${textoCant(null, e.cantidad, e)} · ${e.kcalPorcion ? `${entero(e.kcalPorcion)} kcal c/u · ` : ""}${e.vence ? cuandoVence(e.vence, hoy) : ""}</span></div>
       <button class="boton boton-chico primario" data-comer-sobra="${e.id}">Comer 1</button>
@@ -226,7 +323,7 @@ function tarjetaReceta(s) {
   else etiquetas.push(chip(`Faltan ${s.faltan.length}: ${escapar(s.faltan.slice(0, 2).map((f) => f.nombre).join(", "))}${s.faltan.length > 2 ? "…" : ""}`));
   if (s.usaPronto.length) etiquetas.push(chip(`Usa ${escapar(s.usaPronto[0].nombre.toLowerCase())}`, "pronto"));
   if (s.cabe) etiquetas.push(s.cabe.cabe ? chip("Cabe en tu día", "ok") : chip(`Te pasas ${entero(-s.cabe.sobra)} kcal`, "alerta"));
-  return `<article class="receta-tarjeta estado-${s.estado}" data-receta="${r.id}" tabindex="0">
+  return `<article class="receta-tarjeta estado-${s.estado}" data-receta="${r.id}" data-mv-id="r-${r.id}" tabindex="0">
     <div class="rt-cabeza"><span class="rt-nombre">${r.estado.favorita ? "★ " : ""}${escapar(r.nombre)}</span><span class="rt-min">${r.minutos ? `${r.minutos} min` : ""}</span></div>
     <div class="rt-datos">${nutTexto(s)} por porción${r.porciones > 1 ? ` · rinde ${r.porciones}` : ""}</div>
     <div class="ev-acciones">${etiquetas.join("")}</div>
@@ -391,7 +488,7 @@ async function comerSobra(id) {
   if (!e) return;
   const comida = C.comerSobra(d, e, { porciones: 1, momento: momentoDelDia(), hoy: hoyISO(), ahoraISO: new Date().toISOString(), nuevoId });
   guardar();
-  pintarTodo();
+  pintarVivo();
   if (estado.gym) {
     const res = await escribir("gym", [{ col: "comidas", ...comida }]).catch((err) => ({ subido: false, mensaje: err.message }));
     estado.gym.comidas.push(comida);
@@ -416,7 +513,7 @@ function vistaDespensa() {
       <ul class="despensa">${ls.map((e) => {
         const p = e.productoId ? P.get(e.productoId) : null;
         const cv = claseVence(e.vence, hoy);
-        return `<li class="item-despensa ${cv}">
+        return `<li class="item-despensa ${cv}" data-mv-id="e-${e.id}">
           <button class="item-cuerpo" data-editar-existencia="${e.id}">
             <span class="item-nombre">${escapar(e.nombre)}</span>
             <span class="item-meta">${textoCant(p, e.cantidad, e)}${e.vence ? ` · <span class="vence ${cv}">${cuandoVence(e.vence, hoy)}</span>` : ""}</span>
@@ -428,7 +525,7 @@ function vistaDespensa() {
   const bajos = C.bajoMinimo(d);
   return tituloVista("Despensa", `${B.puedeEscanear() ? `<button class="boton" data-accion-app="barras">📷 Código</button>` : `<button class="boton" data-accion-app="barras">Código de barras</button>`}<button class="boton primario" data-accion-app="agregar">+ Agregar</button>`)
     + `<div class="segmentado filtro-lugar">${[["todo", "Todo"], ...lugares.map((l) => [l, LUGARES[l].nombre])].map(([k, t]) => `<button type="button" data-lugar="${k}" aria-pressed="${filtro === k}">${t}</button>`).join("")}</div>`
-    + (bajos.length ? `<div class="aviso"><p>${bajos.length === 1 ? `${escapar(bajos[0].producto.nombre)} está` : `${bajos.length} cosas están`} por debajo de su mínimo.</p><button class="boton" data-accion-app="bajos-a-lista">Agregar a la lista</button></div>` : "")
+    + (bajos.length ? `<div class="aviso mv-aviso"><p>${bajos.length === 1 ? `${escapar(bajos[0].producto.nombre)} está` : `${bajos.length} cosas están`} por debajo de su mínimo.</p><button class="boton" data-accion-app="bajos-a-lista">Agregar a la lista</button></div>` : "")
     + (grupos || vacio(filtro === "todo" ? "La despensa está vacía. Agrega lo que tienes para ver qué puedes cocinar." : `No hay nada en ${LUGARES[filtro].nombre.toLowerCase()}.`, filtro === "todo" ? `<button class="boton primario" data-accion-app="agregar">+ Agregar lo primero</button>` : ""))
     + `<div class="pie-vista"><button class="enlace" data-accion-app="ver-productos">Productos, calorías y mínimos →</button></div>`;
 }
@@ -447,11 +544,11 @@ function cambiarCantidad(id, signo) {
   e.cantidad = Math.max(0, Math.round((e.cantidad + signo * pasoDe(e)) * 100) / 100);
   if (e.cantidad <= 0) {
     d.existencias = d.existencias.filter((x) => x.id !== id);
-    guardar(); pintarTodo();
-    mostrarToast(`Se acabó: ${antes.nombre}`, { deshacer: () => { D().existencias.push(antes); guardar(); pintarTodo(); } });
+    guardar(); pintarVivo();
+    mostrarToast(`Se acabó: ${antes.nombre}`, { deshacer: () => { D().existencias.push(antes); guardar(); pintarVivo(); } });
     return;
   }
-  guardar(); pintarTodo();
+  guardar(); pintarVivo();
 }
 
 function vistaProductos() {
@@ -463,7 +560,7 @@ function vistaProductos() {
     return `<h2 class="subtitulo">${s.icono} ${s.nombre}</h2><ul class="despensa">${ls.map((p) => {
       const v = C.valores(p, alimentosGym());
       const tiene = C.disponible(d, p.id);
-      return `<li class="item-despensa ${p.minimo > 0 && tiene < p.minimo ? "pronto" : ""}"><button class="item-cuerpo" data-editar-producto="${p.id}">
+      return `<li class="item-despensa ${p.minimo > 0 && tiene < p.minimo ? "pronto" : ""}" data-mv-id="p-${p.id}"><button class="item-cuerpo" data-editar-producto="${p.id}">
         <span class="item-nombre">${escapar(p.nombre)}${p.basico ? ` <span class="sutil">· básico</span>` : ""}</span>
         <span class="item-meta">${p.basico ? "" : `${entero(v.kcal)} kcal · ${decimal(v.proteina)} g prot. por 100 ${p.unidad === "ml" ? "ml" : "g"}${v.deGym ? " (de Gym)" : ""}`}
         ${p.minimo > 0 ? ` · mínimo ${C.cantidadTexto(p, p.minimo)}` : ""}${tiene > 0 ? ` · tienes ${C.cantidadTexto(p, tiene)}` : ""}</span>
@@ -753,7 +850,7 @@ function vistaLista() {
       <ul class="lista-compras ${mercado ? "mercado" : ""}">${items.map((x) => {
         const p = x.productoId ? P.get(x.productoId) : null;
         const receta = x.recetaId ? C.recetaDe(d, x.recetaId) : null;
-        return `<li class="${x.hecho ? "hecho" : ""}">
+        return `<li class="${x.hecho ? "hecho" : ""}" data-mv-id="l-${x.id}">
           <label><input type="checkbox" data-marcar="${x.id}" ${x.hecho ? "checked" : ""}>
             <span class="lc-texto"><span class="lc-nombre">${escapar(x.nombre)}</span>${x.cantidad ? ` <span class="lc-cant">${escapar(p ? C.cantidadTexto(p, x.cantidad) : decimal(x.cantidad))}</span>` : ""}
             ${receta && !mercado ? `<span class="sutil lc-origen">para ${escapar(receta.nombre.toLowerCase())}</span>` : ""}</span></label>
@@ -1034,7 +1131,7 @@ function vistaSemana() {
       kcal += n.kcal * (p.porciones || 1);
       prot += n.proteina * (p.porciones || 1);
       const ev = C.evaluar(d, r, { hoy, porciones: (p.porciones || 1) });
-      return `<li class="${p.hecho ? "hecho" : ""}"><button class="fila-plan" data-plan="${p.id}">
+      return `<li class="${p.hecho ? "hecho" : ""}" data-mv-id="pl-${p.id}"><button class="fila-plan" data-plan="${p.id}">
         <span class="fp-momento">${MOMENTOS[p.momento]?.icono || ""}</span>
         <span class="fp-nombre">${escapar(r.nombre)}</span>
         <span class="fp-estado">${p.hecho ? "✓ cocinada" : ev.estado === "tienes" ? "tienes todo" : `falta ${ev.faltan.length}`}</span>
@@ -1180,7 +1277,7 @@ $("#vista").addEventListener("click", (e) => {
   if ((b = el("[data-mostrar-receta]"))) { const x = D().recetasEstado.find((y) => y.id === b.dataset.mostrarReceta); if (x) x.oculta = false; guardar(); pintarTodo(); return; }
   if ((b = el("[data-quitar-lista]"))) {
     const x = D().lista.find((y) => y.id === b.dataset.quitarLista);
-    if (x) { x.borrado = true; x.mod = Date.now(); guardar(); pintarTodo(); mostrarToast(`Quité ${x.nombre}`, { deshacer: () => { x.borrado = false; x.mod = Date.now(); guardar(); pintarTodo(); } }); }
+    if (x) { x.borrado = true; x.mod = Date.now(); guardar(); pintarVivo(); mostrarToast(`Quité ${x.nombre}`, { deshacer: () => { x.borrado = false; x.mod = Date.now(); guardar(); pintarVivo(); } }); }
     return;
   }
   if ((b = el("[data-plan]"))) { const p = D().plan.find((x) => x.id === b.dataset.plan); if (p) abrirReceta(p.recetaId, { planId: p.id }); return; }
@@ -1192,7 +1289,7 @@ $("#vista").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.targ
 $("#vista").addEventListener("change", (e) => {
   if (e.target.matches("[data-marcar]")) {
     const x = D().lista.find((y) => y.id === e.target.dataset.marcar);
-    if (x) { x.hecho = e.target.checked; x.mod = Date.now(); guardar(); pintarTodo(); }
+    if (x) { x.hecho = e.target.checked; x.mod = Date.now(); guardar(); pintarVivo(); }
   } else if (e.target.matches("[data-precio]")) {
     const x = D().lista.find((y) => y.id === e.target.dataset.precio);
     if (x) { x.precio = numero(e.target.value.replace(/[$\s]/g, "")) || 0; x.mod = Date.now(); guardar(); pintarTodo(); }
@@ -1219,13 +1316,13 @@ function pintarEstadoSync(e, mensaje) {
   b.title = mensaje || TEXTO_SYNC[e] || "";
   const avisos = $("#avisos");
   if (e === ESTADOS.ERROR) {
-    avisos.innerHTML = `<div class="aviso alerta"><p><b>No se pudo sincronizar.</b> ${escapar(mensaje)} Todo sigue guardado en este dispositivo.</p>
+    avisos.innerHTML = `<div class="aviso alerta mv-aviso"><p><b>No se pudo sincronizar.</b> ${escapar(mensaje)} Todo sigue guardado en este dispositivo.</p>
       <button class="boton" data-accion-app="reintentar">Reintentar</button></div>`;
   } else if (e === ESTADOS.BLOQUEADO) {
-    avisos.innerHTML = `<div class="aviso alerta"><p>${escapar(mensaje || "Escribe tu contraseña de cifrado para sincronizar en este dispositivo.")}</p>
+    avisos.innerHTML = `<div class="aviso alerta mv-aviso"><p>${escapar(mensaje || "Escribe tu contraseña de cifrado para sincronizar en este dispositivo.")}</p>
       <button class="boton primario" data-accion-app="desbloquear">Escribir contraseña</button></div>`;
   } else if (e === ESTADOS.SIN_CONFIGURAR && !preferencia("aviso-sync-oculto", false) && !preferencia("invitado", false) && D()?.existencias.length) {
-    avisos.innerHTML = `<div class="aviso"><p>La despensa está guardada solo en este dispositivo. Conecta tu repo privado de GitHub para tenerla también en el PC o el celular.</p>
+    avisos.innerHTML = `<div class="aviso mv-aviso"><p>La despensa está guardada solo en este dispositivo. Conecta tu repo privado de GitHub para tenerla también en el PC o el celular.</p>
       <button class="boton primario" data-accion-app="conectar">Conectar</button>
       <button class="boton fantasma" data-accion-app="ocultar-aviso-sync">Después</button></div>`;
   } else avisos.innerHTML = "";
@@ -1240,13 +1337,14 @@ let temporizadorToast;
 function mostrarToast(texto, { deshacer = null } = {}) {
   document.querySelector(".toast")?.remove();
   const t = document.createElement("div");
-  t.className = "toast";
+  t.className = "toast mv-aviso";
   t.setAttribute("role", "status");
   t.innerHTML = `<span>${escapar(texto)}</span>${deshacer ? `<button>Deshacer</button>` : ""}`;
-  if (deshacer) $("button", t).onclick = () => { deshacer(); t.remove(); };
+  const irse = () => (Mov() ? Mov().quitar(t) : t.remove());
+  if (deshacer) $("button", t).onclick = () => { deshacer(); irse(); };
   (document.querySelector("dialog[open]") || document.body).append(t);
   clearTimeout(temporizadorToast);
-  temporizadorToast = setTimeout(() => t.remove(), deshacer ? 6000 : 4000);
+  temporizadorToast = setTimeout(irse, deshacer ? 6000 : 4000);
 }
 ganchos.guardar = guardar;
 ganchos.pintar = pintarTodo;
@@ -1264,7 +1362,12 @@ document.addEventListener("click", (e) => {
       case "olvidar-clave":
         if (confirm("¿Olvidar la contraseña en este dispositivo? Se pedirá otra vez al sincronizar.")) sync.olvidarContrasena();
         break;
-      case "ocultar-aviso-sync": guardarPreferencia("aviso-sync-oculto", true); $("#avisos").innerHTML = ""; break;
+      case "ocultar-aviso-sync": {
+        guardarPreferencia("aviso-sync-oculto", true);
+        const aviso = $("#avisos .aviso");
+        if (aviso && Mov()) Mov().quitar(aviso); else $("#avisos").innerHTML = "";
+        break;
+      }
       case "desconectar":
         if (confirm("¿Desconectar este dispositivo de GitHub? Todo sigue aquí y en GitHub; solo deja de sincronizar.")) sync.desconectar();
         break;
@@ -1298,8 +1401,8 @@ document.addEventListener("click", (e) => {
         const ahoraMs = Date.now();
         const hechos = C.listaAbierta(D()).filter((x) => x.hecho);
         for (const x of hechos) { x.borrado = true; x.mod = ahoraMs; }
-        guardar(); pintarTodo();
-        mostrarToast(`Quité ${hechos.length} de la lista`, { deshacer: () => { for (const x of hechos) { x.borrado = false; x.mod = Date.now(); } guardar(); pintarTodo(); } });
+        guardar(); pintarVivo();
+        mostrarToast(`Quité ${hechos.length} de la lista`, { deshacer: () => { for (const x of hechos) { x.borrado = false; x.mod = Date.now(); } guardar(); pintarVivo(); } });
         break;
       }
       case "enviar-texto": enviarTexto(); break;
@@ -1343,20 +1446,27 @@ function pintarAjustesApariencia() {
   $("#opciones-estilo").innerHTML = ESTILOS.map((x) => `<button type="button" class="estilo-opcion" data-estilo="${x.id}" aria-pressed="${x.id === a.estilo}">
     <span class="mini" style="background:${x.muestra[0]}" aria-hidden="true"><i style="background:${x.muestra[1]}"></i><i style="background:${x.muestra[2]}"></i><i style="background:${x.muestra[3]}"></i></span>
     <span class="nombre-estilo" style="font-family:${x.letra};font-weight:${x.peso}">${x.nombre}</span></button>`).join("");
+  $("#seccion-tono").hidden = a.estilo !== "sobrio";
+  if (window.Apariencia) {
+    window.Apariencia.pintarTonos($("#opciones-tono"));
+    window.Apariencia.pintarMovimiento($("#opciones-movimiento"));
+  }
+}
+// Efecto 11: el estilo o el modo nuevo se extiende en círculo desde el botón tocado.
+function conCirculo(evento, cambio) {
+  if (Mov()) Mov().cambiarTema(evento, cambio); else cambio();
 }
 $("#opciones-tema").addEventListener("click", (e) => {
   const b = e.target.closest("[data-tema]");
   if (!b) return;
   try { localStorage.setItem(K_TEMA, b.dataset.tema); } catch {}
-  aplicarApariencia();
-  pintarAjustesApariencia();
+  conCirculo(e, () => { aplicarApariencia(); pintarAjustesApariencia(); });
 });
 $("#opciones-estilo").addEventListener("click", (e) => {
   const b = e.target.closest("[data-estilo]");
   if (!b) return;
   D().ajustes.estilo = b.dataset.estilo;
-  aplicarApariencia();
-  pintarAjustesApariencia();
+  conCirculo(e, () => { aplicarApariencia(); pintarAjustesApariencia(); });
   guardar();
 });
 

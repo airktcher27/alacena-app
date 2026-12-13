@@ -598,3 +598,30 @@ html[data-estilo="tinta"] .boton-frontera { background: var(--ink); color: var(-
   .recetas { grid-template-columns: 1fr; }
   .agregar-lista { grid-template-columns: 1fr 74px auto; }
 }
+
+/* ----- Base común diseno-apps 1.0: tema Sobrio y movimiento ----- */
+/* Check de "Sincronizado" que se dibuja (efecto 12) en lugar del punto verde. */
+.estado-sync .check-sync { display: none; width: 12px; height: 12px; color: var(--bien); flex-shrink: 0; }
+.estado-sync[data-estado="sincronizado"] .check-sync { display: block; }
+.estado-sync[data-estado="sincronizado"] .punto { display: none; }
+/* La tarjeta de receta ya tenía su transición de borde: se suman las del levantar y presionar. */
+.receta-tarjeta.mv-vivo {
+  transition: border-color .15s, translate var(--dur-3) var(--ease-resorte), scale var(--dur-1) var(--ease-salida), box-shadow var(--dur-2) ease;
+}
+.mv-arriba { font-size: 20px; }
+body[data-vista="lista"]:has(.total-mercado) .mv-arriba { --mv-arriba-alto: 76px; }
+/* Sobrio: tarjetas de resumen en pastel. Los otros estilos quedan igual que antes. */
+html[data-estilo="sobrio"] .franja-gym { background: var(--tarjeta-1); color: var(--tinta-tarjeta); border-color: transparent; }
+html[data-estilo="sobrio"] .franja-gym .sutil { color: var(--tinta-tarjeta-suave); }
+html[data-estilo="sobrio"] .total-mercado { background: var(--tarjeta-3); color: var(--tinta-tarjeta); border-color: transparent; }
+html[data-estilo="sobrio"] .faltan-semana { background: var(--tarjeta-2); color: var(--tinta-tarjeta); border-color: transparent; }
+html[data-estilo="sobrio"] .faltan-semana .subtitulo { color: var(--tinta-tarjeta-suave); }
+@media (max-width: 760px) {
+  .mv-arriba { --mv-arriba-alto: 64px; }
+  body[data-vista="lista"]:has(.total-mercado) .mv-arriba { --mv-arriba-alto: 140px; }
+  /* Sobrio: la barra de abajo va oscura, como su riel. */
+  html[data-estilo="sobrio"] .pestanas { background: var(--rail); border-top-color: transparent; }
+  html[data-estilo="sobrio"] .pestanas button { color: color-mix(in srgb, var(--on-rail) 72%, transparent); }
+  html[data-estilo="sobrio"] .pestanas button:hover { background: color-mix(in srgb, var(--on-rail) 10%, transparent); }
+  html[data-estilo="sobrio"] .pestanas button[aria-current="true"] { background: var(--accent); color: var(--on-accent); }
+}
